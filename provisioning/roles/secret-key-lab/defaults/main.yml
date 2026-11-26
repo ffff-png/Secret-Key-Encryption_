@@ -1,0 +1,18 @@
+---
+# Rôle secret-key-lab : fichiers de chaque tâche sur la VM de l'étudiant.
+
+lab_user: seed                       # compte étudiant (propriétaire des fichiers)
+lab_dir: "/home/{{ lab_user }}/lab"
+
+# Valeurs par défaut pour les tests hors plateforme ; remplacées par les flag_*
+# (APG, variables.yml) sur la plateforme. Longueurs identiques à variables.yml.
+lab_flag_freq: "{{ flag_freq | default('LocalFreq001') }}"      # 12 car.
+lab_flag_cipher: "{{ flag_cipher | default('LocalCiph001') }}"  # 12 car.
+lab_flag_ecb: "{{ flag_ecb | default('LocalEcb') }}"             # 8 car.
+lab_flag_pad: "{{ flag_pad | default('LocalPadFlag0001') }}"    # 16 car.
+
+# Clés / IV imposés par l'énoncé (publics par conception).
+lab_task2_key: 00112233445566778889aabbccddeeff
+lab_task2_iv: "0102030405060708"
+lab_task4_key: 00112233445566778899aabbccddeeff
+lab_task4_iv: 000102030405060708090a0b0c0d0e0f

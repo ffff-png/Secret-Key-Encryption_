@@ -1,0 +1,19 @@
+
+Application code and pedagogical content
+----------------------------------------
+Based on "SEED Labs - Secret-Key Encryption Lab"
+Copyright (c) 2018 Wenliang Du. Free to use for non-commercial educational purposes.
+Commercial uses of the materials are prohibited.
+https://seedsecuritylabs.org/
+The SEED project was funded by multiple grants from the US National Science Foundation.
+
+The original lab description is provided unchanged in docs/Crypto_Encryption.pdf.
+The level texts (training.json), the Ansible provisioning and the topology are derived
+works intended for non-commercial educational use.
+
+Technical structure
+-------------------
+Repository layout, provisioning conventions and Ansible role usage are adapted from:
+library-junior-hacker (https://github.com/cyberrangecz/library-junior-hacker)
+Cybersecurity Laboratory, Faculty of Informatics, Masaryk University
+Code: MIT License. Game design: CC BY 4.0.

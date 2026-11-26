@@ -1,0 +1,45 @@
+# Topologie du SEED Lab « Secret-Key Encryption » (CyberRangeCZ).
+#
+#   [ seed ] 10.0.2.6 ─ lab-net 10.0.2.0/24 ─ 10.0.2.1 [ router ] ─ WAN (Internet, provisioning)
+#
+# TP « poste unique » : toutes les expériences (openssl, hexdump, eog, bless, gcc) se font
+# sur la VM seed. Bob et Eve (Task 6.3) sont des rôles joués par l'étudiant avec openssl.
+#
+# - seed   : image SEED (Ubuntu + eog + bless) ; poste de l'étudiant. GUI.
+# - router : obligatoire sur CyberRangeCZ (accès Internet pendant le provisioning : apt).
+
+name: library-seed-secret-key
+
+hosts:
+  - name: seed
+    base_box:
+      image: seed              # image SEED : eog et bless sont demandés par l'énoncé
+      mgmt_user: ubuntu        # compte technique de la plateforme (Ansible), pas l'étudiant
+    flavor: m1.medium
+
+routers:
+  - name: router
+    base_box:
+      image: debian-12-x86_64
+      mgmt_user: debian
+    flavor: m1.medium
+
+wan:
+  name: internet-connection
+  cidr: 100.100.100.0/24
+
+networks:
+  - name: lab-net
+    cidr: 10.0.2.0/24
+
+net_mappings:
+  - host: seed
+    network: lab-net
+    ip: 10.0.2.6
+
+router_mappings:
+  - router: router
+    network: lab-net
+    ip: 10.0.2.1
+
+groups: []

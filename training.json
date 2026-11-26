@@ -1,0 +1,686 @@
+{
+  "title": "SEED Lab : Secret-Key Encryption",
+  "description": "TP SEED Secret-Key Encryption : analyse fréquentielle, chiffrements et modes (ECB/CBC/CFB/OFB), padding, propagation d'erreurs, IV et programmation avec la bibliothèque OpenSSL. Flags uniques par étudiant.",
+  "prerequisites": [
+    "Bases de la ligne de commande Linux",
+    "Notions de chiffrement symétrique",
+    "Bases du langage C (Task 7)"
+  ],
+  "outcomes": [
+    "Mener une analyse fréquentielle sur un chiffrement monoalphabétique",
+    "Comparer les modes de chiffrement ECB, CBC, CFB et OFB",
+    "Expliquer le rôle du padding et de l'IV",
+    "Exploiter une mauvaise gestion de l'IV (clair connu, clair choisi)",
+    "Utiliser la bibliothèque OpenSSL (EVP) dans un programme C"
+  ],
+  "state": "UNRELEASED",
+  "show_stepper_bar": true,
+  "levels": [
+    {
+      "title": "Introduction",
+      "level_type": "INFO_LEVEL",
+      "order": 0,
+      "estimated_duration": 2,
+      "minimal_possible_solve_time": null,
+      "content": "# SEED Lab : Secret-Key Encryption\n\nCe scénario reproduit le TP **Secret-Key Encryption Lab** (SEED Labs, Wenliang Du). L'énoncé complet est celui du PDF d'origine ; les tâches sont dans le même ordre.\n\n| Étape | Tâche de l'énoncé |\n|:--:|--|\n| A | Task 1 : analyse fréquentielle |\n| B | Task 2 : chiffrements et modes |\n| C | Task 3 : ECB vs CBC |\n| D | Task 4 : padding |\n| E | Questions Task 4 et Task 5 (propagation d'erreurs) |\n| F | Task 6.2 : même IV (OFB) |\n| G | Task 6.3 : IV prévisible |\n| H | Questions Task 6.1 et 6.2 (CFB) |\n| I | Task 7 : programmation avec la bibliothèque crypto |\n\n## Environnement\n\n- Une VM **seed** (10.0.2.6), ouvrez-la avec **Open GUI** ou en SSH.\n- Compte : **seed** / **dees** (sudo).\n- Les fichiers du TP sont dans `/home/seed/lab/` (un sous-dossier par tâche, voir `README.txt`).\n\nLes étapes A à D ont un **flag différent pour chaque étudiant** : ne cherchez pas la réponse chez un camarade.\n\nN'oubliez pas le **rapport** demandé par l'énoncé (captures d'écran, observations, explications, extraits de code commentés)."
+    },
+    {
+      "title": "Accès à la sandbox",
+      "level_type": "ACCESS_LEVEL",
+      "order": 1,
+      "estimated_duration": 3,
+      "minimal_possible_solve_time": null,
+      "passkey": "start",
+      "cloud_content": "Soumettez la réponse **`start`** une fois connecté.\n\n### Machine du TP : `seed`\n1. Dans la topologie à droite, clic droit sur **`seed`** → **`Open GUI`** (utile pour `eog` et `bless`), ou connectez-vous en **SSH**.\n2. Identifiants : **`seed`** / **`dees`** (avec `sudo`).\n3. Les fichiers de chaque tâche sont dans **`~/lab/`** (un dossier par tâche, voir `~/lab/README.txt`).\n\n> Tout est préparé : `openssl`, `hexdump`, `xxd`, `gcc` et `libssl-dev` (pour la Task 7), `eog`, `bless` et un dictionnaire anglais sont déjà installés. Il n'y a rien à installer.",
+      "local_content": "Ce scénario n'a pas été testé en sandbox locale. Utilisez la sandbox cloud."
+    },
+    {
+      "title": "Task 1 : Analyse fréquentielle",
+      "level_type": "TRAINING_LEVEL",
+      "order": 2,
+      "estimated_duration": 30,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "flag_freq",
+      "content": "## Task 1 : Frequency Analysis\n\nUn texte anglais a été chiffré avec un **chiffrement monoalphabétique** (chaque lettre est toujours remplacée par la même lettre). Les majuscules ont été converties en minuscules, la ponctuation et les chiffres supprimés ; **les espaces sont conservés**.\n\nFichier : `/home/seed/lab/task1/ciphertext.txt`\n\nRetrouvez la clé et le texte clair par **analyse fréquentielle** (fréquences des lettres, bigrammes, trigrammes). Pour remplacer des lettres, utilisez `tr` ; écrivez le clair en **majuscules** pour ne pas le confondre avec le chiffré :\n\n```\n$ tr 'aet' 'XGE' < in.txt > out.txt\n```\n\nRessources : http://www.richkni.co.uk/php/crypta/freq.php, https://en.wikipedia.org/wiki/Frequency_analysis, https://en.wikipedia.org/wiki/Bigram, https://en.wikipedia.org/wiki/Trigram\n\n### Flag\n\nLes dernières phrases de l'article contiennent le **flag**. Il est **sensible à la casse** : ses lettres ont été substituées en gardant leur casse (une majuscule chiffrée reste une majuscule) et ses chiffres n'ont pas été chiffrés. Soumettez le flag en clair.",
+      "solution": "1. Compter les lettres : `fold -w1 < ciphertext.txt | sort | uniq -c | sort -rn` (idem pour bigrammes / trigrammes).\n2. Le mot de 3 lettres le plus fréquent est `the` ; une lettre seule est `a` ou `i` ; le symbole le plus fréquent est probablement `e`.\n3. Avancer par `tr` successifs, en majuscules pour le clair.\n4. Quand la clé est complète, lire la dernière phrase : `the flag of this exercise is <flag>`. Respecter la casse (une majuscule chiffrée correspond à une majuscule claire).",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Par où commencer ?",
+          "content": "Comptez les occurrences de chaque lettre et comparez avec la fréquence des lettres en anglais (e, t, a, o, n...).",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Les mots courts",
+          "content": "Le mot de trois lettres le plus fréquent est `the`. Une lettre isolée entre deux espaces est `a` ou `i`.",
+          "hint_penalty": 1.5,
+          "order": 1
+        },
+        {
+          "title": "Le flag",
+          "content": "Le flag est la toute dernière « suite de caractères » du fichier, juste après `... flag of this exercise is`.",
+          "hint_penalty": 2,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 20,
+      "attachments": [],
+      "max_score": 30,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 2 : Chiffrements et modes",
+      "level_type": "TRAINING_LEVEL",
+      "order": 3,
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "flag_cipher",
+      "content": "## Task 2 : Encryption using Different Ciphers and Modes\n\nCommande générale de l'énoncé :\n\n```\n$ openssl enc -ciphertype -e -in plain.txt -out cipher.bin \\\n    -K 00112233445566778889aabbccddeeff \\\n    -iv 0102030405060708\n```\n\nRemplacez `ciphertype` par un type de chiffrement (`-aes-128-cbc`, `-bf-cbc`, `-aes-128-cfb`, ...). Essayez **au moins 3 chiffrements différents** (la liste est dans `man enc`).\n\n### À vous de jouer\n\nLe fichier `/home/seed/lab/task2/secret.bin` a été chiffré avec la **clé** et l'**IV** ci-dessus (`-K` / `-iv`), avec l'**un des trois chiffrements** cités (`-aes-128-cbc`, `-bf-cbc`, `-aes-128-cfb`). Déchiffrez-le avec `-d` : seul le bon chiffrement donne un texte lisible, qui contient le **flag**.\n\nSoumettez le flag (sensible à la casse).",
+      "solution": "```\n$ cd ~/lab/task2\n$ openssl enc -bf-cbc -d -in secret.bin -K 00112233445566778889aabbccddeeff -iv 0102030405060708\n```\nLes deux autres chiffrements donnent du bruit. (Sous OpenSSL 3, Blowfish demande en plus `-provider legacy -provider default`.) L'IV fait 8 octets : c'est la taille de bloc d'un chiffrement 64 bits (Blowfish).",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Taille de l'IV",
+          "content": "L'IV de l'énoncé fait 8 octets (64 bits). Quelle taille de bloc cela suggère-t-il ?",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Quel chiffrement ?",
+          "content": "Essayez `-bf-cbc`.",
+          "hint_penalty": 2,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 20,
+      "attachments": [],
+      "max_score": 20,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 3 : Mode ECB vs CBC",
+      "level_type": "TRAINING_LEVEL",
+      "order": 4,
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "flag_ecb",
+      "content": "## Task 3 : Encryption Mode, ECB vs. CBC\n\nLe fichier `/home/seed/lab/task3/pic_original.bmp` contient une image simple. Chiffrez-la avec les modes **ECB** et **CBC**, puis :\n\n1. Traitez l'image chiffrée comme une image. Pour un fichier `.bmp`, les **54 premiers octets** sont l'en-tête : remplacez l'en-tête de l'image chiffrée par celui de l'image d'origine.\n\n```\n$ head -c 54 p1.bmp > header\n$ tail -c +55 p2.bmp > body\n$ cat header body > new.bmp\n```\n\n2. Affichez l'image avec un visualiseur (`eog`). Pouvez-vous en déduire des informations sur l'image d'origine ? Expliquez vos observations.\n\nChoisissez aussi une image de votre choix et refaites l'expérience (à mettre dans le rapport).\n\n### Flag\n\nL'image d'origine contient le **flag** écrit en gros caractères. Soumettez-le (sensible à la casse, 8 caractères).",
+      "solution": "```\n$ cd ~/lab/task3\n$ openssl enc -aes-128-ecb -e -in pic_original.bmp -out ecb.bin -K 00112233445566778899aabbccddeeff\n$ head -c 54 pic_original.bmp > header\n$ tail -c +55 ecb.bin > body\n$ cat header body > ecb.bmp\n$ eog ecb.bmp\n```\nEn ECB, deux blocs clairs identiques donnent deux blocs chiffrés identiques : les contours du texte restent visibles et le flag se lit. En CBC (`-aes-128-cbc` avec `-iv`) l'image est du bruit uniforme.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Quel mode ?",
+          "content": "Le flag n'est lisible que pour l'un des deux modes. Lequel conserve les motifs ?",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Visualiser",
+          "content": "N'oubliez pas de remettre l'en-tête de 54 octets avant d'ouvrir l'image avec `eog`.",
+          "hint_penalty": 1.5,
+          "order": 1
+        },
+        {
+          "title": "Lire le flag",
+          "content": "Le flag est en police à chasse fixe : `I` (i majuscule), `l` (L minuscule) et `1` (chiffre) sont distincts, de même que `O` (lettre) et `0` (zéro, avec un point au centre).",
+          "hint_penalty": 0.5,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 20,
+      "attachments": [],
+      "max_score": 20,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 4 : Padding",
+      "level_type": "TRAINING_LEVEL",
+      "order": 5,
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "flag_pad",
+      "content": "## Task 4 : Padding\n\nPour les chiffrements par blocs, le **padding** (PKCS#5) est ajouté quand la taille du clair n'est pas un multiple de la taille de bloc. Expériences demandées par l'énoncé :\n\n1. Chiffrez un fichier avec **ECB, CBC, CFB et OFB** (le chiffrement de votre choix). Quels modes utilisent du padding ? Pour ceux qui n'en ont pas besoin, expliquez pourquoi.\n2. Créez trois fichiers de **5, 10 et 16 octets** :\n\n```\n$ echo -n \"12345\" > f1.txt\n```\n\nChiffrez-les avec `openssl enc -aes-128-cbc -e` et décrivez la taille des fichiers chiffrés. Pour **voir** le padding, déchiffrez avec l'option `-nopad` (le padding n'est alors pas retiré) et affichez le résultat en hexadécimal :\n\n```\n$ hexdump -C p1.txt\n$ xxd p1.txt\n```\n\n### À vous de jouer\n\nLe fichier `/home/seed/lab/task4/mystery.enc` est chiffré en **AES-128-CBC** (clé et IV dans `NOTE.txt`). Un déchiffrement normal échoue (`bad decrypt`) et n'affiche que le premier bloc. Récupérez le contenu complet, puis soumettez le **flag** : le dernier bloc (16 caractères, sensible à la casse).",
+      "solution": "```\n$ cd ~/lab/task4\n$ openssl enc -aes-128-cbc -d -nopad -in mystery.enc \\\n    -K 00112233445566778899aabbccddeeff -iv 000102030405060708090a0b0c0d0e0f\n```\nLe deuxième bloc n'est pas un padding PKCS#5 valide (l'octet final n'est pas compris entre 1 et 16), d'où `bad decrypt` ; avec `-nopad`, OpenSSL ne vérifie ni ne supprime rien et le flag apparaît.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Pourquoi bad decrypt ?",
+          "content": "OpenSSL contrôle le padding du dernier bloc après déchiffrement. Que se passe-t-il s'il est invalide ?",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "L'option",
+          "content": "Utilisez `-nopad` avec `-d`.",
+          "hint_penalty": 2,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 20,
+      "attachments": [],
+      "max_score": 20,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Questions : Task 4 (padding) et Task 5 (propagation d'erreurs)",
+      "level_type": "ASSESSMENT_LEVEL",
+      "order": 6,
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": null,
+      "assessment_type": "TEST",
+      "instructions": "Répondez **avant** de réaliser la Task 5 (comme le demande l'énoncé), puis vérifiez vos réponses par l'expérience.\n\n**Task 5** : créez un fichier texte d'au moins 1000 octets, chiffrez-le en AES-128, corrompez **un seul bit du 55ᵉ octet** du fichier chiffré (éditeur hexadécimal `bless`), puis déchiffrez avec la bonne clé et le bon IV. Quelle quantité d'information peut-on récupérer en ECB, CBC, CFB et OFB ? Justifiez dans le rapport.",
+      "questions": [
+        {
+          "question_type": "MCQ",
+          "text": "Task 4 : parmi ECB, CBC, CFB et OFB, quels modes utilisent du padding ?",
+          "points": 3,
+          "penalty": 0,
+          "order": 0,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "ECB et CBC",
+              "correct": true,
+              "order": 0
+            },
+            {
+              "text": "Les quatre",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "CFB et OFB",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Aucun",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 4 : un fichier de 5 octets est chiffré avec `aes-128-cbc`. Quelle est la taille du fichier chiffré ?",
+          "points": 3,
+          "penalty": 0,
+          "order": 1,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "5 octets",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "16 octets",
+              "correct": true,
+              "order": 1
+            },
+            {
+              "text": "21 octets",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "32 octets",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 4 : même question pour un fichier de **16 octets**.",
+          "points": 3,
+          "penalty": 0,
+          "order": 2,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "16 octets",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "17 octets",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "32 octets",
+              "correct": true,
+              "order": 2
+            },
+            {
+              "text": "48 octets",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 4 : quel padding est ajouté à un fichier de **10 octets** (AES, bloc de 16 octets) ?",
+          "points": 3,
+          "penalty": 0,
+          "order": 3,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "6 octets valant 0x00",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "10 octets valant 0x0a",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "1 octet valant 0x06",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "6 octets valant 0x06",
+              "correct": true,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 5, **ECB** : un bit du 55ᵉ octet chiffré est corrompu. Que perd-on ?",
+          "points": 3,
+          "penalty": 0,
+          "order": 4,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Uniquement le bloc de 16 octets qui contient l'octet 55",
+              "correct": true,
+              "order": 0
+            },
+            {
+              "text": "Tout le fichier",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Un seul bit du clair",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Le bloc corrompu et tous les suivants",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 5, **CBC** : que perd-on ?",
+          "points": 3,
+          "penalty": 0,
+          "order": 5,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Uniquement le bloc corrompu",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "Le bloc corrompu (illisible) + un seul bit modifié dans le bloc suivant, à la même position",
+              "correct": true,
+              "order": 1
+            },
+            {
+              "text": "Tout ce qui suit le bloc corrompu",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Un seul bit du clair",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 5, **CFB** : que perd-on ?",
+          "points": 3,
+          "penalty": 0,
+          "order": 6,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Un bloc entier uniquement",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "Tout ce qui suit",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Un bit modifié dans le bloc correspondant + le bloc suivant entièrement illisible",
+              "correct": true,
+              "order": 2
+            },
+            {
+              "text": "Rien du tout",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 5, **OFB** : que perd-on ?",
+          "points": 3,
+          "penalty": 0,
+          "order": 7,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Un bloc entier",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "Deux blocs",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Tout ce qui suit",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Un seul bit du clair (le même que celui corrompu)",
+              "correct": true,
+              "order": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Task 6.2 : Erreur courante, réutiliser le même IV",
+      "level_type": "TRAINING_LEVEL",
+      "order": 7,
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": null,
+      "answer": "Order: Launch a missile!",
+      "answer_variable_name": null,
+      "content": "## Task 6.2 : Common Mistake, Use the Same IV\n\nSi le texte clair ne se répète pas, réutiliser le même IV est-il sans danger ? Regardons le mode **OFB**. Un attaquant connaît un clair **P1** et son chiffré **C1**. Peut-il déchiffrer d'autres messages chiffrés avec le même IV ? Voici les données de l'énoncé :\n\n```\nPlaintext  (P1): This is a known message!\nCiphertext (C1): a469b1c502c1cab966965e50425438e1bb1b5f9037a4c159\nPlaintext  (P2): (inconnu)\nCiphertext (C2): bf73bcd3509299d566c35b5d450337e1bb175f903fafc159\n```\n\nRetrouvez le contenu de **P2** à partir de C2, P1 et C1. C'est une **attaque à clair connu** (*known-plaintext attack*).\n\n### Flag\n\nSoumettez **P2** exactement tel qu'il est (ponctuation et majuscules comprises).",
+      "solution": "En OFB, C = P xor keystream, et le keystream ne dépend que de la clé et de l'IV. Donc `keystream = P1 xor C1`, puis `P2 = C2 xor keystream = C2 xor C1 xor P1`.\n\n```\npython3 - <<'E'\nP1=b\"This is a known message!\"\nC1=bytes.fromhex(\"a469b1c502c1cab966965e50425438e1bb1b5f9037a4c159\")\nC2=bytes.fromhex(\"bf73bcd3509299d566c35b5d450337e1bb175f903fafc159\")\nprint(bytes(a^b^c for a,b,c in zip(P1,C1,C2)))\nE\n```\nRésultat : `Order: Launch a missile!`",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Propriété d'OFB",
+          "content": "En OFB, le flux de clé (*keystream*) est indépendant du message : il ne dépend que de la clé et de l'IV.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "XOR",
+          "content": "Calculez `P1 xor C1` pour obtenir le keystream, puis appliquez-le à C2. `bless`, Python ou un petit programme C conviennent.",
+          "hint_penalty": 2,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 20,
+      "attachments": [],
+      "max_score": 20,
+      "variant_answers": false,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 6.3 : Erreur courante, IV prévisible",
+      "level_type": "TRAINING_LEVEL",
+      "order": 8,
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": null,
+      "answer": "Yes",
+      "answer_variable_name": null,
+      "content": "## Task 6.3 : Common Mistake, Use a Predictable IV\n\nBob vient d'envoyer un message chiffré dont le contenu est soit **Yes**, soit **No**. Eve voit le chiffré et l'IV utilisé. Bob utilise des IV **prévisibles** : Eve sait quel IV il utilisera ensuite.\n\n```\nEncryption method: 128-bit AES with CBC mode.\nKey (hex): 00112233445566778899aabbccddeeff   (connu de Bob uniquement)\nCiphertext (C1): bef65565572ccee2a9f9553154ed9498   (connu des deux)\nIV used on P1 (ascii): 1234567890123456\n                (hex): 31323334353637383930313233343536\nNext IV      (ascii): 1234567890123457\n             (hex)  : 31323334353637383930313233343537\n```\n\nBob chiffre n'importe quel clair fourni par Eve (**attaque à clair choisi**, *chosen-plaintext attack*) avec l'IV suivant. Construisez un message **P2** à faire chiffrer à Bob pour savoir si P1 est **Yes** ou **No**. Les données sont aussi dans `/home/seed/lab/task6/task6.3.txt`.\n\nPour jouer le rôle de Bob, utilisez `openssl enc -aes-128-cbc -e -K ... -iv ...`.\n\n### Flag\n\nSoumettez le contenu de P1 : `Yes` ou `No` (avec cette casse). Le nombre de tentatives est limité.",
+      "solution": "Idée : C1 = E(P1 xor IV1). Eve fait chiffrer par Bob P2 = (devinette paddée) xor IV1 xor IV2. Bob calcule C2 = E(P2 xor IV2) = E(devinette xor IV1). Si le premier bloc de C2 est égal à C1, la devinette est correcte.\n\nIV1 et IV2 ne diffèrent que par le dernier octet (0x36 xor 0x37 = 0x01). Pour la devinette « Yes » (3 octets + 13 octets de padding 0x0d), P2 = `Yes` + 12 octets `0x0d` + 1 octet `0x0c` :\n\n```\n$ printf 'Yes\\x0d\\x0d\\x0d\\x0d\\x0d\\x0d\\x0d\\x0d\\x0d\\x0d\\x0d\\x0d\\x0c' | openssl enc -aes-128-cbc -e \\\n    -K 00112233445566778899aabbccddeeff -iv 31323334353637383930313233343537 | xxd -p\n```\nLes 32 premiers caractères hexadécimaux sont `bef65565572ccee2a9f9553154ed9498` = C1, donc P1 = **Yes**. (Avec « No », le bloc obtenu serait différent.)",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Principe",
+          "content": "En CBC, l'entrée du chiffrement de bloc est `P xor IV`. Si Eve connaît l'IV suivant, elle peut reproduire la même entrée de bloc que pour P1.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Construction",
+          "content": "Choisissez P2 = (devinette de P1) xor IV1 xor IV2, puis comparez le résultat avec C1.",
+          "hint_penalty": 2,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 2,
+      "attachments": [],
+      "max_score": 20,
+      "variant_answers": false,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Questions : Task 6.1 (IV unique) et Task 6.2 (CFB)",
+      "level_type": "ASSESSMENT_LEVEL",
+      "order": 9,
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": null,
+      "assessment_type": "TEST",
+      "instructions": "**Task 6.1** : chiffrez le même clair (1) avec deux IV différents, (2) avec le même IV, et décrivez vos observations pour expliquer pourquoi un IV doit être unique (à mettre dans le rapport).\n\nRépondez ensuite aux questions suivantes.",
+      "questions": [
+        {
+          "question_type": "MCQ",
+          "text": "Task 6.1 : même clair, même clé, **même IV** (CBC). Que constate-t-on ?",
+          "points": 4,
+          "penalty": 0,
+          "order": 0,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Les deux chiffrés sont identiques : un observateur sait que les clairs sont égaux",
+              "correct": true,
+              "order": 0
+            },
+            {
+              "text": "Les deux chiffrés sont différents",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Le chiffrement échoue",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Le chiffré est vide",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 6.1 : même clair, même clé, **deux IV différents**. Que constate-t-on ?",
+          "points": 4,
+          "penalty": 0,
+          "order": 1,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Les chiffrés sont identiques",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "Les chiffrés sont différents : l'IV masque les répétitions",
+              "correct": true,
+              "order": 1
+            },
+            {
+              "text": "Seul le premier octet change",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Le déchiffrement est impossible",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 6.2 : si l'on remplace OFB par **CFB** (128 bits) dans l'attaque à clair connu avec le même IV, que peut-on révéler de P2 ?",
+          "points": 4,
+          "penalty": 0,
+          "order": 2,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Tout P2",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "Rien",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Seulement le premier bloc (16 octets)",
+              "correct": true,
+              "order": 2
+            },
+            {
+              "text": "Seulement le dernier bloc",
+              "correct": false,
+              "order": 3
+            }
+          ]
+        },
+        {
+          "question_type": "MCQ",
+          "text": "Task 6.3 : pourquoi l'IV prévisible est-il dangereux en CBC ?",
+          "points": 4,
+          "penalty": 0,
+          "order": 3,
+          "answer_required": true,
+          "choices": [
+            {
+              "text": "Il rend la clé plus courte",
+              "correct": false,
+              "order": 0
+            },
+            {
+              "text": "Il supprime le padding",
+              "correct": false,
+              "order": 1
+            },
+            {
+              "text": "Il ne pose aucun problème",
+              "correct": false,
+              "order": 2
+            },
+            {
+              "text": "Eve peut choisir un clair qui reproduit l'entrée du bloc de P1 et vérifier une devinette",
+              "correct": true,
+              "order": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Task 7 : Programmation avec la bibliothèque crypto",
+      "level_type": "TRAINING_LEVEL",
+      "order": 10,
+      "estimated_duration": 45,
+      "minimal_possible_solve_time": null,
+      "answer": "Syracuse",
+      "answer_variable_name": null,
+      "content": "## Task 7 : Programming using the Crypto Library\n\nOn vous donne un clair et un chiffré ; retrouvez la **clé**. Faits connus :\n\n- Le chiffrement est **aes-128-cbc**.\n- La clé est un **mot anglais de moins de 16 caractères** (présent dans un dictionnaire courant). Comme le mot fait moins de 16 caractères, des signes dièse (`#`, hexadécimal `0x23`) sont ajoutés à la fin pour obtenir une clé de 128 bits.\n\n```\nPlaintext (total 21 characters): This is a top secret.\nCiphertext (in hex format): 764aa26b55a4da654df6b19e4bce00f4\n                            ed05e09346fb0e762583cb7da2ac93a2\nIV (in hex format): aabbccddeeff00998877665544332211\n```\n\nÉcrivez **votre propre programme C** qui appelle la bibliothèque crypto (aucun point si vous n'utilisez que les commandes `openssl`). Exemple de code : https://www.openssl.org/docs/man1.0.2/crypto/EVP_EncryptInit.html\n\nCompilation (n'oubliez pas `-lcrypto`) :\n\n```\n$ gcc -o myenc myenc.c -lcrypto\n```\n\nPrécautions : si vous mettez le clair dans un fichier, vérifiez que sa longueur est bien **21** :\n\n```\n$ echo -n \"This is a top secret.\" > file\n```\n\nUne liste de mots anglais est dans `/home/seed/lab/task7/words.txt` ; les données de l'énoncé sont dans `info.txt`.\n\n### Flag\n\nSoumettez le **mot** utilisé comme clé, **sans** les `#` (sensible à la casse).",
+      "solution": "Pour chaque mot du dictionnaire (< 16 caractères) : compléter avec `#` jusqu'à 16 octets, chiffrer « This is a top secret. » avec `EVP_aes_128_cbc()`, la clé et l'IV donnés, puis comparer le résultat au chiffré de l'énoncé. Le mot trouvé est **Syracuse** (clé = `Syracuse########`, hex `53797261637573652323232323232323`).\n\nSquelette : `EVP_CIPHER_CTX_new`, `EVP_EncryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv)`, `EVP_EncryptUpdate`, `EVP_EncryptFinal_ex`, `memcmp` avec le chiffré attendu ; boucle `fgets` sur `words.txt` en retirant le `\\n` et en ignorant les mots de 16 caractères ou plus.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Stratégie",
+          "content": "Lisez `words.txt` ligne par ligne, construisez la clé (mot + `#`), chiffrez, comparez.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Détails de la clé",
+          "content": "La clé fait exactement 16 octets : copiez le mot, puis remplissez avec `0x23`. Attention au `\\n` en fin de ligne.",
+          "hint_penalty": 1.5,
+          "order": 1
+        },
+        {
+          "title": "API",
+          "content": "`EVP_EncryptInit_ex`, `EVP_EncryptUpdate` puis `EVP_EncryptFinal_ex` (le padding fait passer 21 octets à 32).",
+          "hint_penalty": 2,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 20,
+      "attachments": [],
+      "max_score": 30,
+      "variant_answers": false,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Fin du scénario",
+      "level_type": "INFO_LEVEL",
+      "order": 11,
+      "estimated_duration": 3,
+      "minimal_possible_solve_time": null,
+      "content": "# Bravo !\n\nVous avez terminé toutes les tâches du TP **Secret-Key Encryption**.\n\n## À rendre : le rapport\n\nL'énoncé demande un **rapport détaillé avec captures d'écran** : ce que vous avez fait, ce que vous avez observé, et l'explication des observations intéressantes ou surprenantes. Listez aussi les **extraits de code importants avec explications** (un code sans explication ne rapporte aucun point).\n\n## Ce qu'il faut retenir\n\n- Une substitution monoalphabétique ne résiste pas à l'analyse fréquentielle.\n- **ECB** conserve les motifs du clair : à éviter pour des données structurées.\n- Le **padding** n'est nécessaire qu'en ECB et CBC ; CFB et OFB se comportent comme des chiffrements par flot.\n- Les modes ne propagent pas les erreurs de la même façon (ECB, CBC, CFB, OFB).\n- Un IV doit être **unique** et, selon le mode, **imprévisible** ; réutiliser un IV en OFB permet une attaque à clair connu.\n- Un chiffrement fort mal utilisé reste vulnérable : l'attaque à clair choisi sur IV prévisible en est la preuve.\n\nScore total : 200 points = 20/20 (note = points ÷ 10)."
+    }
+  ],
+  "estimated_duration": 178,
+  "variant_sandboxes": true
+}

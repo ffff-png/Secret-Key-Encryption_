@@ -1,0 +1,24 @@
+---
+# Outils communs : openssl / hexdump / xxd (énoncé), gcc + libssl-dev (Task 7), dictionnaire
+# anglais (Task 7), Pillow + police DejaVu (génération de l'image de la Task 3).
+
+- name: Update APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 600
+
+- name: Install the lab tools
+  ansible.builtin.apt:
+    name:
+      - openssl
+      - libssl-dev
+      - gcc
+      - xxd
+      - bsdmainutils
+      - wamerican
+      - python3
+      - python3-pil
+      - fonts-dejavu-core
+    state: present
+    lock_timeout: 600

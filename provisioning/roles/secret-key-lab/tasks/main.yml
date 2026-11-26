@@ -1,0 +1,175 @@
+---
+# Fichiers de chaque tâche, déposés dans ~/lab de l'étudiant.
+# Les tâches qui manipulent un flag sont en no_log : le flag ne doit pas apparaître dans
+# les logs Ansible de la plateforme.
+
+- name: Create the lab directories
+  ansible.builtin.file:
+    path: "{{ lab_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ lab_user }}"
+    group: "{{ lab_user }}"
+    mode: "0755"
+  loop: [task1, task2, task3, task4, task5, task6, task7]
+
+# ------------------------------------------------------------------ Task 1
+# Clé de substitution aléatoire par sandbox ; ni la clé ni le clair ne sont écrits.
+- name: Task 1 - monoalphabetic ciphertext (flag in the last sentence)
+  ansible.builtin.script: "gen_freq.py {{ lab_flag_freq | quote }} {{ lab_dir }}/task1/ciphertext.txt"
+  args:
+    executable: python3
+    creates: "{{ lab_dir }}/task1/ciphertext.txt"
+  no_log: true
+
+# ------------------------------------------------------------------ Task 2
+# bf-cbc : l'IV de l'énoncé fait 8 octets (bloc de 64 bits). Avec OpenSSL 3, Blowfish est
+# dans le provider « legacy » : repli automatique.
+- name: Task 2 - file encrypted with the key and IV of the lab text
+  ansible.builtin.shell: |
+    set -e
+    OUT="{{ lab_dir }}/task2/secret.bin"
+    K="{{ lab_task2_key }}"; IV="{{ lab_task2_iv }}"
+    printf 'The secret of Task 2 is: %s\n' '{{ lab_flag_cipher }}' \
+      | openssl enc -bf-cbc -e -K "$K" -iv "$IV" -out "$OUT" 2>/dev/null \
+      || printf 'The secret of Task 2 is: %s\n' '{{ lab_flag_cipher }}' \
+      | openssl enc -bf-cbc -e -provider legacy -provider default -K "$K" -iv "$IV" -out "$OUT"
+    chown {{ lab_user }}:{{ lab_user }} "$OUT"
+  args:
+    executable: /bin/bash
+    creates: "{{ lab_dir }}/task2/secret.bin"
+  no_log: true
+
+# ------------------------------------------------------------------ Task 3
+- name: Task 3 - pic_original.bmp (flag drawn in the picture)
+  ansible.builtin.script: "gen_bmp.py {{ lab_flag_ecb | quote }} {{ lab_dir }}/task3/pic_original.bmp"
+  args:
+    executable: python3
+    creates: "{{ lab_dir }}/task3/pic_original.bmp"
+  no_log: true
+
+# ------------------------------------------------------------------ Task 4
+# Deux blocs AES-CBC chiffrés SANS padding : le 2e bloc (le flag) n'est pas un padding
+# PKCS#5 valide -> « bad decrypt » en déchiffrement normal, lisible avec -nopad.
+- name: Task 4 - file with an invalid PKCS#5 padding
+  ansible.builtin.shell: |
+    set -e
+    printf '%s%s' 'PKCS5 pad broken' '{{ lab_flag_pad }}' \
+      | openssl enc -aes-128-cbc -e -nopad -K "{{ lab_task4_key }}" -iv "{{ lab_task4_iv }}" \
+          -out "{{ lab_dir }}/task4/mystery.enc"
+    chown {{ lab_user }}:{{ lab_user }} "{{ lab_dir }}/task4/mystery.enc"
+  args:
+    executable: /bin/bash
+    creates: "{{ lab_dir }}/task4/mystery.enc"
+  no_log: true
+
+- name: Task 4 - note with key and IV
+  ansible.builtin.copy:
+    dest: "{{ lab_dir }}/task4/NOTE.txt"
+    owner: "{{ lab_user }}"
+    group: "{{ lab_user }}"
+    mode: "0644"
+    content: |
+      mystery.enc : AES-128-CBC
+      key = {{ lab_task4_key }}
+      iv  = {{ lab_task4_iv }}
+
+# ------------------------------------------------------------------ Task 6.3
+- name: Task 6.3 - data of the lab text
+  ansible.builtin.copy:
+    dest: "{{ lab_dir }}/task6/task6.3.txt"
+    owner: "{{ lab_user }}"
+    group: "{{ lab_user }}"
+    mode: "0644"
+    content: |
+      Encryption method: 128-bit AES with CBC mode.
+      Key (hex): 00112233445566778899aabbccddeeff   (known only to Bob)
+      Ciphertext (C1): bef65565572ccee2a9f9553154ed9498   (known to both)
+      IV used on P1 (ascii): 1234567890123456
+                     (hex) : 31323334353637383930313233343536
+      Next IV       (ascii): 1234567890123457
+                     (hex) : 31323334353637383930313233343537
+
+# ------------------------------------------------------------------ Task 7
+- name: Task 7 - English word list
+  ansible.builtin.copy:
+    src: /usr/share/dict/words
+    dest: "{{ lab_dir }}/task7/words.txt"
+    remote_src: true
+    owner: "{{ lab_user }}"
+    group: "{{ lab_user }}"
+    mode: "0644"
+
+- name: Task 7 - data of the lab text
+  ansible.builtin.copy:
+    dest: "{{ lab_dir }}/task7/info.txt"
+    owner: "{{ lab_user }}"
+    group: "{{ lab_user }}"
+    mode: "0644"
+    content: |
+      Plaintext (21 characters): This is a top secret.
+      Ciphertext (hex): 764aa26b55a4da654df6b19e4bce00f4ed05e09346fb0e762583cb7da2ac93a2
+      IV (hex)        : aabbccddeeff00998877665544332211
+      Cipher          : aes-128-cbc
+      Key             : an English word (< 16 chars) padded with '#' (0x23) up to 16 bytes
+
+- name: Lab README
+  ansible.builtin.copy:
+    dest: "{{ lab_dir }}/README.txt"
+    owner: "{{ lab_user }}"
+    group: "{{ lab_user }}"
+    mode: "0644"
+    content: |
+      SEED Lab - Secret-Key Encryption
+      task1/  ciphertext.txt     (Task 1 - analyse frequentielle)
+      task2/  secret.bin         (Task 2 - chiffrements / modes)
+      task3/  pic_original.bmp   (Task 3 - ECB vs CBC)
+      task4/  mystery.enc        (Task 4 - padding)
+      task5/                     (Task 5 - propagation d'erreurs : a creer)
+      task6/  task6.3.txt        (Task 6 - IV)
+      task7/  words.txt info.txt (Task 7 - programmation, gcc ... -lcrypto)
+
+# ------------------------------------------------------------------ vérifications
+# Une sandbox « verte » avec un fichier manquant ou invalide serait inutilisable :
+# on contrôle que les fichiers existent et ont la bonne forme.
+- name: Collect the generated files
+  ansible.builtin.stat:
+    path: "{{ lab_dir }}/{{ item }}"
+  loop:
+    - task1/ciphertext.txt
+    - task2/secret.bin
+    - task3/pic_original.bmp
+    - task4/mystery.enc
+    - task7/words.txt
+  register: lab_files
+
+- name: Assert every file is there and non-empty
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.size > 0
+    fail_msg: "Missing or empty: {{ item.item }}"
+    quiet: true
+  loop: "{{ lab_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Check pic_original.bmp is a BMP with a 54-byte header
+  ansible.builtin.shell: |
+    set -e
+    f="{{ lab_dir }}/task3/pic_original.bmp"
+    [ "$(head -c 2 "$f")" = "BM" ]
+    [ "$(xxd -s 10 -l 4 -p "$f")" = "36000000" ]
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Check mystery.enc is exactly 2 AES blocks
+  ansible.builtin.stat:
+    path: "{{ lab_dir }}/task4/mystery.enc"
+  register: lab_mystery
+
+- name: Assert mystery.enc size
+  ansible.builtin.assert:
+    that: lab_mystery.stat.size == 32
+    fail_msg: "mystery.enc must be 32 bytes (flag_pad must be exactly 16 characters)"
+    quiet: true

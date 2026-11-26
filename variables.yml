@@ -1,0 +1,29 @@
+# Variables APG : la plateforme génère une valeur DIFFÉRENTE par sandbox (donc par
+# étudiant). Quatre flags, un par tâche « à fichier » de l'énoncé (Tasks 1 à 4).
+#
+# type password = chaîne aléatoire [A-Za-z0-9]. La casse compte : les flags sont
+# sensibles à la casse (la Task 3 les écrit dans une police à chasse fixe où I / l / 1
+# et O / 0 se distinguent).
+#
+#   flag_freq    Task 1 : dernière phrase de l'article chiffré (clé aléatoire par sandbox)
+#   flag_cipher  Task 2 : clair de secret.bin (chiffré en bf-cbc, clé/IV de l'énoncé)
+#   flag_ecb     Task 3 : écrit dans pic_original.bmp, lisible après chiffrement ECB
+#   flag_pad     Task 4 : dernier bloc de mystery.enc (EXACTEMENT 16 caractères : un bloc AES)
+#
+# Doc : https://docs.platform.cyberrange.cz/user-guide-advanced/sandboxes/apg-variables/
+
+flag_freq:
+  type: password
+  length: 12
+
+flag_cipher:
+  type: password
+  length: 12
+
+flag_ecb:
+  type: password
+  length: 8
+
+flag_pad:
+  type: password
+  length: 16
